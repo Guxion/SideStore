@@ -1,0 +1,56 @@
+name: Build SideStore zh-Hans
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - 'AltStore/**'
+      - 'AltWidget/**'
+      - 'SideStore/**'
+      - 'AltStore.xcodeproj/**'
+      - '.github/workflows/build-zh-hans.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Show available Xcode versions
+        run: |
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app || true
+
+      - name: Install build tools
+        run: brew install ldid xcbeautify
+
+      - name: Build SideStore.ipa
+        run: |
+          mkdir -p build/logs
+          set -o pipefail
+          NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions
+          make fakesign | tee -a build/logs/build.log
+          make ipa | tee -a build/logs/build.log
+          mv SideStore.ipa SideStore-zh-Hans.ipa
+
+      - name: Upload SideStore-zh-Hans.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-zh-Hans-ipa
+          path: SideStore-zh-Hans.ipa
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build/logs/build.log
+          retention-days: 7
