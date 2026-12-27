@@ -26,63 +26,48 @@ jobs:
       - name: Patch SideSign for Apple -20970 and -29004 auth fixes
         run: |
           python3 - <<'PY'
-          # 1. Patch Authentication.swift (GrandSlam + 2FA headers matching iloader v2.4.8)
           auth_path = "Dependencies/SideSign/Sources/DeveloperPortal/Authentication.swift"
           with open(auth_path, "r", encoding="utf-8") as f:
               txt = f.read()
 
-          old_gs = '''        let headers: [String: String] = [
-              "Content-Type": "text/x-xml-plist",
-              "X-MMe-Client-Info": anisetteData.clientInfo,
-              "Accept": "*/*",
-              "User-Agent": h.grandSlam.userAgent,
-              "Connection": "close"
-          ]'''
-          new_gs = '''        let srlNo = (anisetteData.serialNumber.isEmpty || anisetteData.serialNumber == "0") ? "C02000000000" : anisetteData.serialNumber
-          let headers: [String: String] = [
-              "Content-Type": "text/x-xml-plist",
-              "X-MMe-Client-Info": anisetteData.clientInfo,
-              "Accept": "*/*",
-              "User-Agent": h.grandSlam.userAgent,
-              "X-Apple-App-Info": h.grandSlam.authApp,
-              "X-Apple-Client-App-Name": "Xcode",
-              "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
-              "X-Xcode-Version": "27.0 (27A5218g)",
-              "X-Apple-I-SRL-NO": srlNo,
-              "Connection": "close"
-          ]'''
-          assert old_gs in txt, "GrandSlam headers block not found!"
-          txt = txt.replace(old_gs, new_gs, 1)
+          t1 = '"User-Agent": h.grandSlam.userAgent,'
+          r1 = '\n'.join([
+              '"User-Agent": h.grandSlam.userAgent,',
+              '            "X-Apple-App-Info": h.grandSlam.authApp,',
+              '            "X-Apple-Client-App-Name": "Xcode",',
+              '            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",',
+              '            "X-Xcode-Version": "27.0 (27A5218g)",',
+              '            "X-Apple-I-SRL-NO": (anisetteData.serialNumber.isEmpty || anisetteData.serialNumber == "0") ? "C02000000000" : anisetteData.serialNumber,',
+          ])
+          assert txt.count(t1) == 1, f"Expected 1 occurrence of GrandSlam UA, got {txt.count(t1)}"
+          txt = txt.replace(t1, r1, 1)
 
-          old_2fa = '''            "User-Agent": h.developerServices.userAgent,
-              "X-Apple-App-Info": h.grandSlam.authApp,
-              "X-Xcode-Version": context.xcodeVersion,'''
-          new_2fa = '''            "User-Agent": h.developerServices.userAgent,
-              "X-Apple-App-Info": h.grandSlam.authApp,
-              "X-Apple-Client-App-Name": "Xcode",
-              "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
-              "X-Xcode-Version": "27.0 (27A5218g)",'''
-          assert old_2fa in txt, "2FA headers block not found!"
-          txt = txt.replace(old_2fa, new_2fa, 1)
+          t2 = '"X-Xcode-Version": context.xcodeVersion,'
+          r2 = '\n'.join([
+              '"X-Apple-Client-App-Name": "Xcode",',
+              '            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",',
+              '            "X-Xcode-Version": "27.0 (27A5218g)",',
+          ])
+          assert txt.count(t2) == 1, f"Expected 1 occurrence of 2FA Xcode-Version, got {txt.count(t2)}"
+          txt = txt.replace(t2, r2, 1)
 
           with open(auth_path, "w", encoding="utf-8") as f:
               f.write(txt)
           print("OK patched Authentication.swift")
 
-          # 2. Patch Constants.swift default clientInfo / userAgent / GrandSlam UA
           const_path = "Dependencies/SideSign/Sources/Constants.swift"
           with open(const_path, "r", encoding="utf-8") as f:
               ctxt = f.read()
 
           repls = [
-              ('public static let userAgent      = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.dt.Xcode/26.0)"',
-               'public static let userAgent      = "AuthKit/1 (Macintosh; OS X 27.2.1) (com.apple.dt.Xcode/27.0)"'),
-              ('public static let userAgent  = "AuthKit/1 (Macintosh; OS X 26.6)"',
-               'public static let userAgent  = "AuthKit/1 (Macintosh; OS X 27.2.1)"'),
-              ('public static let defaultClientInfo     = AnisetteConstants.defaultClientInfo',
-               'public static let defaultClientInfo     = "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"'),
-              ('public static let defaultUserAgent      = AnisetteConstants.defaultUserAgent',
-               'public static let defaultUserAgent      = "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"'),
+              ('"AuthKit/1 (Macintosh; OS X 26.6) (com.apple.dt.Xcode/26.0)"',
+               '"AuthKit/1 (Macintosh; OS X 27.2.1) (com.apple.dt.Xcode/27.0)"'),
+              ('"AuthKit/1 (Macintosh; OS X 26.6)"',
+               '"AuthKit/1 (Macintosh; OS X 27.2.1)"'),
+              ('defaultClientInfo     = AnisetteConstants.defaultClientInfo',
+               'defaultClientInfo     = "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"'),
+              ('defaultUserAgent      = AnisetteConstants.defaultUserAgent',
+               'defaultUserAgent      = "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"'),
           ]
           for old, new in repls:
               assert old in ctxt, f"Constants line not found: {old}"
