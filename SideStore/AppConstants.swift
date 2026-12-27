@@ -64,7 +64,7 @@ public enum AppConstants {
     public enum Anisette {
         public static let hiddenBaseDirectoryName     = ".anisette"
         public static let appSupportSubdirectory      = "SideStore"
-        public static let defaultDeviceSerialNumber   = "0"
+        public static let defaultDeviceSerialNumber   = "C02000000000"
         public static let defaultODAMetadataURL       = URL(string: "https://zzz.haus/oda.json")!
         public static var defaultODAMetadataURLString: String { defaultODAMetadataURL.absoluteString }
 
